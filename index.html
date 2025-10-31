@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Liga Hisui E.A.D. – Swiss</title>
+  <title>Liga do Time Hisui – Swiss</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
     :root {
@@ -33,10 +33,10 @@
       flex-wrap: wrap;
     }
     .title { font-weight: 700; font-size: 1.25rem; }
-    .subtitle { font-size: .75rem; color: #94a3b8; }
+    .subtitle { font-size: .75rem; color: #94a3b8; max-width: 520px; }
     main {
       display: grid;
-      grid-template-columns: 320px 1fr;
+      grid-template-columns: 300px 1fr;
       gap: 1.5rem;
       padding: 1.5rem;
     }
@@ -63,11 +63,16 @@
     }
     input[type="text"], select {
       width: 100%;
-      padding: .5rem .6rem;
+      padding: .4rem .5rem;
       border-radius: .5rem;
       border: 1px solid rgba(148,163,184,0.2);
       background: rgba(15,23,42,0.35);
       color: #e2e8f0;
+      font-size: .75rem;
+    }
+    .input-sm {
+      max-width: 100%;
+      box-sizing: border-box;
     }
     button {
       background: var(--accent);
@@ -162,8 +167,8 @@
 <body>
   <header>
     <div>
-      <div class="title">Liga Hisui E.A.D.</div>
-      <div class="subtitle">E.A.D. — Evoluindo à Distância · Gerador de rodadas (sistema suíço)</div>
+      <div class="title" id="appTitle">Liga do Time Hisui</div>
+      <div class="subtitle">Elaborado por Tedde - time Hisui - sistema suiço de pareamento de Pokemon TCG</div>
     </div>
     <div>
       <button id="exportBtn" class="secondary">Exportar dados</button>
@@ -177,13 +182,13 @@
     <section class="card">
       <h2>👤 Jogadores</h2>
       <label for="playerName">Nome do jogador</label>
-      <input type="text" id="playerName" placeholder="ex.: Ash Ketchum" />
-      <label for="playerDeck" style="margin-top:.5rem;">Deck</label>
-      <input type="text" id="playerDeck" placeholder="ex.: Dragapult, Charizard, Lost Box..." />
+      <input type="text" id="playerName" class="input-sm" placeholder="ex.: Ash Ketchum" />
+      <label for="playerDeck" style="margin-top:.5rem;">Deck (opcional)</label>
+      <input type="text" id="playerDeck" class="input-sm" placeholder="ex.: Dragapult, Charizard..." />
       <button id="addPlayerBtn" style="margin-top:.5rem;">Adicionar</button>
       <p class="muted" style="margin-top:.75rem;">Cadastre todos antes de iniciar.</p>
 
-      <h3 style="margin-top:1.5rem;font-size:.85rem">Lista ( <span id="playerCount">0</span> )</h3>
+      <h3 style="margin-top:1.25rem;font-size:.85rem">Lista ( <span id="playerCount">0</span> )</h3>
       <ul id="playerList"></ul>
 
       <button id="clearBtn" class="secondary" style="margin-top:1rem;">Zerar dados da liga</button>
@@ -196,8 +201,8 @@
         <div class="inline">
           <span id="roundInfo" class="info-rounds">0 de 0</span>
           <select id="formatSelect" style="width:auto;">
-            <option value="bo1">MD1 (34 min)</option>
-            <option value="bo3">MD3 (54 min)</option>
+            <option value="bo1">MD1 (32 min)</option>
+            <option value="bo3">MD3 (52 min)</option>
           </select>
           <button id="newRoundBtn" disabled>Gerar 1ª rodada</button>
           <button id="recalcBtn" class="secondary" style="font-size:.65rem;">Recalcular</button>
@@ -248,6 +253,9 @@
   </main>
 
   <script>
+    // ======== CONFIG ==========
+    const LIGA_NOME = 'Liga do Time Hisui';
+
     // ======== ESTADO ==========
     let players = [];
     let rounds = [];
@@ -281,10 +289,11 @@
     const timerStop = document.getElementById('timerStop');
     const timerReset = document.getElementById('timerReset');
     const firstByeSelect = document.getElementById('firstByeSelect');
+    const appTitle = document.getElementById('appTitle');
 
     // ======== LOCAL STORAGE ==========
     function saveToLocal() {
-      const data = { players, rounds, nextId, maxRounds, tournamentFinished, chosenFirstRoundBye };
+      const data = { players, rounds, nextId, maxRounds, tournamentFinished, chosenFirstRoundBye, ligaNome: LIGA_NOME };
       localStorage.setItem('ligaHisuiEAD', JSON.stringify(data));
     }
     function loadFromLocal() {
@@ -419,6 +428,16 @@
     playerNameInput.addEventListener('keyup', e => { if (e.key === 'Enter') addPlayer(playerNameInput.value, playerDeckInput.value); });
     playerDeckInput.addEventListener('keyup', e => { if (e.key === 'Enter') addPlayer(playerNameInput.value, playerDeckInput.value); });
 
+    // ======== AUX: embaralhar ==========
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
     // ======== RODADAS (SWISS) ==========
     function generateNewRound() {
       if (players.length < 2) return;
@@ -429,7 +448,14 @@
       }
 
       const roundNumber = rounds.length + 1;
-      const sorted = [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+      let sorted;
+
+      if (roundNumber === 1) {
+        sorted = shuffleArray(players);
+      } else {
+        sorted = [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+      }
+
       const used = new Set();
       const pairs = [];
 
@@ -549,14 +575,34 @@
       return last.pairs.every(pair => pair.result);
     }
 
-    // ======== RENDER RODADAS (com edição, sem validação) ==========
+    // ======== COPIAR RODADA (new) ==========
+    function copyRoundText(roundObj) {
+      let text = `🧩 Rodada ${roundObj.roundNumber}\n`;
+      roundObj.pairs.forEach((pair, idx) => {
+        const p1 = players.find(p => p.id === pair.p1);
+        const p2 = pair.p2 ? players.find(p => p.id === pair.p2) : null;
+        if (p2) {
+          text += `${p1 ? p1.name : '---'} x ${p2 ? p2.name : '---'} - Mesa ${idx + 1}\n`;
+        } else {
+          text += `${p1 ? p1.name : '---'} - BYE\n`;
+        }
+      });
+
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Rodada copiada! Cole no grupo.');
+      }).catch(() => {
+        alert(text);
+      });
+    }
+
+    // ======== RENDER RODADAS ==========
     function renderRounds() {
       roundsContainer.innerHTML = '';
       if (!rounds.length) {
         roundsContainer.innerHTML = '<p class="muted">Nenhuma rodada ainda.</p>';
         return;
       }
-      rounds.forEach((r, roundIdx) => {
+      rounds.forEach((r) => {
         const div = document.createElement('div');
         div.style.marginBottom = '1rem';
         const fmtLabel = r.format === 'bo1' ? 'MD1' : 'MD3';
@@ -574,11 +620,18 @@
           r.editing = !r.editing;
           renderRounds();
         });
+        const copyRoundBtn = document.createElement('button');
+        copyRoundBtn.textContent = 'Copiar rodada';
+        copyRoundBtn.className = 'secondary';
+        copyRoundBtn.style.fontSize = '.6rem';
+        copyRoundBtn.addEventListener('click', () => copyRoundText(r));
+
         header.appendChild(title);
         header.appendChild(editBtn);
+        header.appendChild(copyRoundBtn);
         div.appendChild(header);
 
-        r.pairs.forEach((pair, pairIdx) => {
+        r.pairs.forEach((pair) => {
           const row = document.createElement('div');
           row.className = 'pair-row';
           if (r.editing) row.classList.add('edit-row');
@@ -621,7 +674,6 @@
               const newP1 = p1Select.value ? Number(p1Select.value) : null;
               const newP2 = (p2Select.value === 'BYE') ? null : (p2Select.value ? Number(p2Select.value) : null);
 
-              // validação mínima
               if (newP1 && newP2 && newP1 === newP2) {
                 alert('Um jogador não pode jogar contra ele mesmo.');
                 return;
@@ -722,9 +774,9 @@
       });
     }
 
-    // ======== TIMER ==========
+    // ======== TIMER (32 / 52 min) ==========
     function startRoundTimer(format) {
-      const duration = format === 'bo1' ? 34 * 60 : 54 * 60;
+      const duration = format === 'bo1' ? 32 * 60 : 52 * 60;
       currentTimerSeconds = duration;
       timerContainer.style.display = 'flex';
       updateTimerDisplay();
@@ -784,7 +836,7 @@
 
     // ======== EXPORT / IMPORT ==========
     exportBtn.addEventListener('click', () => {
-      const data = { players, rounds, nextId, maxRounds, tournamentFinished, chosenFirstRoundBye };
+      const data = { players, rounds, nextId, maxRounds, tournamentFinished, chosenFirstRoundBye, ligaNome: LIGA_NOME };
       const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -846,7 +898,7 @@
         a.name.localeCompare(b.name)
       );
 
-      let text = '🏆 Liga Hisui E.A.D. – Resultado\n';
+      let text = `🏆 ${LIGA_NOME} – Resultado\n`;
       ordered.forEach((p, idx) => {
         text += `${idx+1}. ${p.name} ${p.deck ? '('+p.deck+') ' : ''}– ${p.score} pts – ${p.wins||0}-${p.losses||0}-${p.ties||0}\n`;
       });
@@ -859,6 +911,7 @@
     });
 
     // ======== INICIALIZAÇÃO ==========
+    appTitle.textContent = LIGA_NOME;
     loadFromLocal();
     renderPlayers();
     renderRounds();
